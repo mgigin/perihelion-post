@@ -185,7 +185,7 @@ export function drawWorld(ctx, w, state) {
   if (w.id === "vesper" && state.delivered < 8) {
     rr(ctx, w.x - 76, w.y - w.r - 46, 152, 28, 14);
     ctx.fillStyle = RED; ctx.fill();
-    text(ctx, "#8 DUE SOL 220", w.x, w.y - w.r - 27, 15, "#ffffff", 900, "center");
+    text(ctx, "#8 DUE SOL 223", w.x, w.y - w.r - 27, 15, "#ffffff", 900, "center");
     ctx.beginPath(); ctx.arc(w.x, w.y, w.r + 22, 0, 7);
     ctx.setLineDash([8, 7]); ctx.lineWidth = 3; ctx.strokeStyle = RED; ctx.stroke();
     ctx.setLineDash([]);
@@ -393,7 +393,7 @@ export function drawFlare(ctx, state) {
   });
 }
 
-export function drawDeliveredStamp(ctx, x, y, label) {
+export function drawDeliveredStamp(ctx, x, y, label, sol) {
   ctx.save();
   ctx.translate(x, y); ctx.rotate(-0.22);
   ctx.beginPath(); ctx.arc(0, 0, 74, 0, 7);
@@ -401,29 +401,31 @@ export function drawDeliveredStamp(ctx, x, y, label) {
   ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7);
   ctx.lineWidth = 2.5; ctx.stroke();
   text(ctx, label, 0, 2, 24, "rgba(193,39,45,.9)", 900, "center");
-  text(ctx, "SOL 223", 0, 28, 15, "rgba(193,39,45,.9)", 800, "center");
+  text(ctx, sol, 0, 28, 15, "rgba(193,39,45,.9)", 800, "center");
   ctx.restore();
 }
 
 export function drawLedger(ctx, state) {
-  panel(ctx, 300, 150, 470, 430, "#fffdf4");
-  text(ctx, "ROUTE LEDGER — FINAL LEG", 330, 196, 24, INK, 900);
+  const route = ROUTES[state.route];
+  const afterLeg = START.fuel + route.fuel;
+  const afterScoop = afterLeg + VESPER_PAY.scoopFuel;
+  panel(ctx, 252, 190, 430, 390, "#fffdf4");
+  text(ctx, "ROUTE LEDGER — FINAL LEG", 282, 232, 23, INK, 900);
   const rows = [
-    ["Fuel at Brine", "61"],
-    ["Slingshot leg", "−16  →  45"],
-    ["Ring-ice scoop at Vesper", `+${VESPER_PAY.scoopFuel}  →  65`],
-    ["Final leg to Frost", `${FINAL_LEG.fuel}  →  37`],
-    ["Days: 18 − 9 − 7", "2 to spare"],
-    ["Credits: 1,240+1,200+680+900", "4,020 cr"],
+    ["Fuel at Brine", `${START.fuel}`],
+    [`${route.name} leg`, `${route.fuel}  →  ${afterLeg}`],
+    ["Ring-ice scoop at Vesper", `+${VESPER_PAY.scoopFuel}  →  ${afterScoop}`],
+    ["Final leg to Frost", `${FINAL_LEG.fuel}  →  ${state.fuel}`],
+    [`Days: 18 − ${route.days} − 7`, `${state.days} to spare`],
+    ["Credits banked", `${state.credits.toLocaleString("en-US")} cr`],
     ["Parcels", "9 / 9 DELIVERED"],
   ];
   rows.forEach(([k, v], i) => {
-    const y = 240 + i * 42;
-    text(ctx, k, 330, y, 17, "#43566b", 700);
-    text(ctx, v, 740, y, 19, INK, 900, "right");
+    const y = 272 + i * 38;
+    text(ctx, k, 282, y, 16, "#43566b", 700);
+    text(ctx, v, 652, y, 18, INK, 900, "right");
     ctx.strokeStyle = "rgba(23,38,59,.15)"; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(330, y + 12); ctx.lineTo(740, y + 12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(282, y + 11); ctx.lineTo(652, y + 11); ctx.stroke();
   });
-  rr(ctx, 330, 540, 410, 0, 0);
-  text(ctx, "PAYDAY AT FROST: +900 cr", 535, 556, 22, RED, 900, "center");
+  text(ctx, "PAYDAY AT FROST: +900 cr", 467, 552, 21, RED, 900, "center");
 }

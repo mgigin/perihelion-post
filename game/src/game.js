@@ -38,23 +38,33 @@ function logFor() {
   switch (state.phase) {
     case "flare":
       return [
-        "SOL 219  Flare class X2.1 rising off the limb — sail at 1,240 K.",
+        "SOL 219  Flare class X2.1 rising off the limb — sail at 1,315 K.",
         "SOL 218  Slingshot burn complete: −16 fuel, gravity paid 38.",
         "SOL 214  Departed BRINE with parcels #8 + #9. Tank 61.",
       ];
-    case "vesper":
+    case "vesper": {
+      const arrivalSol = START.sol + ROUTES[state.route].days;
       return [
-        "SOL 223  VESPER stamped parcel #8. Ring-ice scoop +20 fuel.",
-        "SOL 219  Rode the flare: hull 92 → 74, +1,200 cr bonus held.",
+        `SOL ${arrivalSol}  VESPER stamped parcel #8. Ring-ice scoop +20 fuel.`,
+        `SOL 219  Flare answered: hull now ${state.hull}.`,
         "SOL 214  DISCOVERY: Vesper ring-ice is scoopable — route unlocked.",
       ];
-    case "ledger":
-    case "won":
+    }
+    case "stranded":
       return [
-        "SOL 230  FROST stamped parcel #9. Payday +900 cr banked.",
-        "SOL 223  VESPER stamped parcel #8. Ring-ice scoop +20 fuel.",
+        "VESPER  Final leg refused: fuel or window is short.",
+        "Route choice matters — gravity pays what burns cannot.",
+        "Press R to fly the route again.",
+      ];
+    case "ledger":
+    case "won": {
+      const arrivalSol = START.sol + ROUTES[state.route].days;
+      return [
+        `SOL ${arrivalSol + FINAL_LEG.days}  FROST stamped parcel #9. Payday +900 cr banked.`,
+        `SOL ${arrivalSol}  VESPER stamped parcel #8. Ring-ice scoop +20 fuel.`,
         "SOL 214  Departed BRINE with parcels #8 + #9. Tank 61.",
       ];
+    }
     default:
       return [
         "SOL 214  Departed BRINE with parcels #8 + #9. Tank 61.",
@@ -65,8 +75,11 @@ function logFor() {
 }
 
 function endgameFor() {
+  if (state.phase === "stranded") {
+    return { title: "STRANDED AT VESPER", line1: `8/9 delivered · fuel ${state.fuel} · window ${state.days}d`, line2: "Press R — pick the slingshot" };
+  }
   if (state.delivered >= 9) {
-    return { title: "ROUTE COMPLETE ★", line1: "9/9 delivered · fuel 37 left", line2: "Payday banked: 4,020 cr" };
+    return { title: "ROUTE COMPLETE ★", line1: `9/9 delivered · fuel ${state.fuel} left`, line2: `Payday banked: ${state.credits.toLocaleString("en-US")} cr` };
   }
   if (state.delivered === 8) {
     return { title: "ENDGAME: 1 STOP LEFT", line1: "8/9 delivered · −28 fuel · 7 days", line2: "Deliver #9 before perihelion!" };
@@ -93,13 +106,17 @@ function drawScene() {
     text(ctx, `"KESTREL" +4.2 km/s`, 822, 474, 16, "#ffffff", 800, "center");
   }
   if (state.phase === "vesper") {
-    drawDeliveredStamp(ctx, 852, 258, "DELIVERED");
+    drawDeliveredStamp(ctx, 852, 258, "DELIVERED", `SOL ${START.sol + ROUTES[state.route].days}`);
     text(ctx, "+20 FUEL SCOOPED", 905, 150, 22, TEAL, 900, "center");
     text(ctx, "PARCEL #8 STAMPED · +680cr", 880, 408, 19, RED, 900, "center");
   }
+  if (state.phase === "stranded") {
+    text(ctx, "STRANDED — FINAL LEG SHORT", 852, 408, 22, RED, 900, "center");
+    text(ctx, "Press R to fly again", 852, 438, 17, INK, 800, "center");
+  }
   if (state.phase === "ledger" || state.phase === "won") {
     drawLedger(ctx, state);
-    drawDeliveredStamp(ctx, 852, 472, "DELIVERED");
+    drawDeliveredStamp(ctx, 852, 472, "DELIVERED", `SOL ${START.sol + ROUTES[state.route].days + FINAL_LEG.days}`);
   }
   drawRoutePlanner(ctx, state);
   drawManifest(ctx, state);
@@ -128,13 +145,15 @@ function launch() {
   if (state.phase === "plan") {
     const route = ROUTES[state.route];
     state.fuel += route.fuel;
-    state.days -= route.days;
-    if (state.route === 2) state.fuel += 20; // drift scoop
     state.phase = "flare";
     state.days = 13; // flare catches the ship mid-leg, sol 219
     ship = { x: 738, y: 402, angle: -0.7 };
     flyTo(700, 372, -0.35, null);
   } else if (state.phase === "vesper") {
+    if (state.fuel < -FINAL_LEG.fuel || state.days < FINAL_LEG.days) {
+      state.phase = "stranded";
+      return;
+    }
     state.fuel += FINAL_LEG.fuel;
     state.days -= FINAL_LEG.days;
     state.credits += FINAL_LEG.payCredits;
@@ -147,10 +166,10 @@ function launch() {
 function answerFlare(ride) {
   if (state.phase !== "flare") return;
   const d = ride ? FLARE.ride : FLARE.reef;
+  const route = ROUTES[state.route];
   state.hull += d.hull;
   state.credits += d.credits;
-  state.fuel = 45;
-  state.days = 9;
+  state.days = START.daysToPerihelion - route.days;
   state.delivered = 8;
   state.fuel += VESPER_PAY.scoopFuel;
   state.credits += VESPER_PAY.credits;
