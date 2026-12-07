@@ -90,7 +90,7 @@ export function drawMasthead(ctx, state) {
   });
 }
 
-export function drawSun(ctx) {
+export function drawSun(ctx, state) {
   const x = 630, y = 368, r = 104;
   const g = ctx.createRadialGradient(x - 30, y - 34, 12, x, y, r);
   g.addColorStop(0, "#ffe9a8");
@@ -109,9 +109,10 @@ export function drawSun(ctx) {
     ctx.lineTo(x + Math.cos(a) * (r + 24), y + Math.sin(a) * (r + 24));
     ctx.stroke();
   }
-  text(ctx, "SOL", x, y - 2, 44, INK, 900, "center");
-  text(ctx, "PERIHELION IN 18 DAYS", x, y + 26, 14, INK, 800, "center");
-  text(ctx, "★ SOL POST ✓", x, y + 48, 13, "#7a4a08", 800, "center");
+  const labelX = state.phase === "flare" ? x - 56 : x;
+  text(ctx, "SOL", labelX, y - 2, 44, INK, 900, "center");
+  text(ctx, `PERIHELION IN ${state.days} DAYS`, labelX, y + 26, 13, INK, 800, "center");
+  text(ctx, "★ SOL POST ✓", labelX, y + 48, 13, "#7a4a08", 800, "center");
 }
 
 export function drawOrbits(ctx) {
@@ -269,11 +270,14 @@ export function drawRoutePlanner(ctx, state) {
     text(ctx, route.tag, 183, y + 87, 13, "#ffffff", 900, "center");
   });
   const route = ROUTES[state.route];
+  const planning = state.phase === "plan";
   rr(ctx, 30, 532, 198, 84, 12);
   ctx.fillStyle = NAVY; ctx.fill();
-  text(ctx, "IF YOU FLY THIS:", 42, 558, 13, GOLD, 900);
-  text(ctx, `Fuel left: ${fuelAfter(route)}  ·  Margin: ${marginAfter(route)}d`, 42, 582, 15, "#ffffff", 800);
-  text(ctx, "Then: parcel #9 → FROST ☆", 42, 604, 14, "#8fd0f2", 800);
+  text(ctx, planning ? "IF YOU FLY THIS:" : "ROUTE LEDGER NOW:", 42, 558, 13, GOLD, 900);
+  text(ctx, planning
+    ? `Fuel left: ${fuelAfter(route)}  ·  Margin: ${marginAfter(route)}d`
+    : `Fuel ${state.fuel}  ·  Window ${state.days}d`, 42, 582, 15, "#ffffff", 800);
+  text(ctx, state.delivered >= 9 ? "Route complete ★" : "Then: parcel #9 → FROST ☆", 42, 604, 14, "#8fd0f2", 800);
 }
 
 export function drawManifest(ctx, state) {
@@ -374,18 +378,18 @@ export function drawFlare(ctx, state) {
   text(ctx, `SAIL ${FLARE.sailTempK} · DECIDE IN 00:${FLARE.decideSeconds}`, 326, 238, 17, "#ffb59d", 800);
   // decision cards
   const cards = [
-    { d: FLARE.ride, y: 470, fill: RED, sub: `ETA ${FLARE.ride.eta} · +1,200cr · HULL ${START.hull + FLARE.ride.hull}` },
-    { d: FLARE.reef, y: 552, fill: TEAL, sub: `ETA ${FLARE.reef.eta} · −400cr · HULL ${START.hull + FLARE.reef.hull}` },
+    { d: FLARE.ride, y: 470, fill: RED, sub: `${FLARE.ride.eta} · +1,200cr · HULL ${START.hull + FLARE.ride.hull}` },
+    { d: FLARE.reef, y: 552, fill: TEAL, sub: `${FLARE.reef.eta} · −400cr · HULL ${START.hull + FLARE.reef.hull}` },
   ];
   cards.forEach(({ d, y, fill, sub }, i) => {
-    rr(ctx, 790, y, 248, 70, 14);
+    rr(ctx, 772, y, 266, 70, 14);
     ctx.fillStyle = fill; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.beginPath(); ctx.arc(826, y + 35, 19, 0, 7);
+    ctx.beginPath(); ctx.arc(806, y + 35, 19, 0, 7);
     ctx.fillStyle = "#ffffff"; ctx.fill();
-    text(ctx, `${i + 1}`, 826, y + 43, 22, INK, 900, "center");
-    text(ctx, d.name, 856, y + 32, 19, "#ffffff", 900);
-    text(ctx, sub, 856, y + 56, 14.5, "#ffe9c9", 800);
+    text(ctx, `${i + 1}`, 806, y + 43, 22, INK, 900, "center");
+    text(ctx, d.name, 836, y + 32, 19, "#ffffff", 900);
+    text(ctx, sub, 836, y + 56, 13.5, "#ffe9c9", 800);
   });
 }
 

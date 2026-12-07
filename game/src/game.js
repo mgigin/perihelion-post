@@ -79,7 +79,7 @@ function drawScene() {
   drawMasthead(ctx, state);
   drawOrbits(ctx);
   drawRouteArc(ctx, state);
-  drawSun(ctx);
+  drawSun(ctx, state);
   for (const w of WORLDS) drawWorld(ctx, w, state);
   if (state.phase === "flare") drawFlare(ctx, state);
   drawShip(ctx, ship.x, ship.y, ship.angle, 1.05);
@@ -94,8 +94,8 @@ function drawScene() {
   }
   if (state.phase === "vesper") {
     drawDeliveredStamp(ctx, 852, 258, "DELIVERED");
-    text(ctx, "+20 FUEL SCOOPED", 852, 150, 26, TEAL, 900, "center");
-    text(ctx, "PARCEL #8 STAMPED · +680 cr", 852, 614, 23, RED, 900, "center");
+    text(ctx, "+20 FUEL SCOOPED", 905, 150, 22, TEAL, 900, "center");
+    text(ctx, "PARCEL #8 STAMPED · +680cr", 880, 408, 19, RED, 900, "center");
   }
   if (state.phase === "ledger" || state.phase === "won") {
     drawLedger(ctx, state);
@@ -190,7 +190,7 @@ canvas.addEventListener("click", (e) => {
       if (y > ry && y < ry + 104) state.route = i;
     });
   }
-  if (state.phase === "flare" && x > 790 && x < 1038) {
+  if (state.phase === "flare" && x > 772 && x < 1038) {
     if (y > 470 && y < 540) answerFlare(true);
     if (y > 552 && y < 622) answerFlare(false);
   }
