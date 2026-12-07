@@ -1,0 +1,209 @@
+// Perihelion Post — deliver nine parcels before the window closes.
+// Pick a route (1/2/3), launch with SPACE, answer the flare, stamp
+// Vesper, then fly the final leg to Frost. Click any planet to
+// inspect it in the discovery log. R restarts the route.
+
+import { START, WORLDS, ROUTES, FLARE, VESPER_PAY, FINAL_LEG } from "./world.js";
+import {
+  drawPaper, drawMasthead, drawSun, drawOrbits, drawWorld, drawRouteArc,
+  drawShip, drawRoutePlanner, drawManifest, drawBottomBar, drawSavingStamp,
+  drawFlare, drawDeliveredStamp, drawLedger, text, INK, RED, TEAL, GOLD,
+} from "./render.js";
+
+const canvas = document.getElementById("post-canvas");
+const ctx = canvas.getContext("2d");
+
+// Frame presets double as screenshot scenes (?frame=1..4); the
+// numbers in each preset are the same ledger the playable run
+// produces, so screenshots never contradict the game.
+const FRAMES = {
+  1: { phase: "plan", fuel: 61, days: 18, hull: 92, credits: 1240, delivered: 7, route: 1 },
+  2: { phase: "flare", fuel: 45, days: 13, hull: 92, credits: 1240, delivered: 7, route: 1 },
+  3: { phase: "vesper", fuel: 65, days: 9, hull: 74, credits: 3120, delivered: 8, route: 1 },
+  4: { phase: "ledger", fuel: 37, days: 2, hull: 74, credits: 4020, delivered: 9, route: 1 },
+};
+
+let state;
+let ship = { x: 738, y: 402, angle: -0.7 };
+let flight = null;
+let inspectNote = null;
+
+function freshState() {
+  return { phase: "plan", fuel: START.fuel, days: START.daysToPerihelion,
+    hull: START.hull, credits: START.credits, delivered: START.delivered, route: 1 };
+}
+
+function logFor() {
+  if (inspectNote) return [inspectNote, "", ""];
+  switch (state.phase) {
+    case "flare":
+      return [
+        "SOL 219  Flare class X2.1 rising off the limb — sail at 1,240 K.",
+        "SOL 218  Slingshot burn complete: −16 fuel, gravity paid 38.",
+        "SOL 214  Departed BRINE with parcels #8 + #9. Tank 61.",
+      ];
+    case "vesper":
+      return [
+        "SOL 223  VESPER stamped parcel #8. Ring-ice scoop +20 fuel.",
+        "SOL 219  Rode the flare: hull 92 → 74, +1,200 cr bonus held.",
+        "SOL 214  DISCOVERY: Vesper ring-ice is scoopable — route unlocked.",
+      ];
+    case "ledger":
+    case "won":
+      return [
+        "SOL 230  FROST stamped parcel #9. Payday +900 cr banked.",
+        "SOL 223  VESPER stamped parcel #8. Ring-ice scoop +20 fuel.",
+        "SOL 214  Departed BRINE with parcels #8 + #9. Tank 61.",
+      ];
+    default:
+      return [
+        "SOL 214  Departed BRINE with parcels #8 + #9. Tank 61.",
+        "SOL 214  DISCOVERY: Vesper ring-ice is scoopable → drift route unlocked.",
+        "SOL 213  Kite Station stamped parcel #5. Perihelion window: 18 days.",
+      ];
+  }
+}
+
+function endgameFor() {
+  if (state.delivered >= 9) {
+    return { title: "ROUTE COMPLETE ★", line1: "9/9 delivered · fuel 37 left", line2: "Payday banked: 4,020 cr" };
+  }
+  if (state.delivered === 8) {
+    return { title: "ENDGAME: 1 STOP LEFT", line1: "8/9 delivered · −28 fuel · 7 days", line2: "Deliver #9 before perihelion!" };
+  }
+  return { title: "ENDGAME: 2 STOPS LEFT", line1: "7/9 delivered · −16 fuel · 9 days", line2: "Deliver #9 before perihelion!" };
+}
+
+function drawScene() {
+  drawPaper(ctx);
+  drawMasthead(ctx, state);
+  drawOrbits(ctx);
+  drawRouteArc(ctx, state);
+  drawSun(ctx);
+  for (const w of WORLDS) drawWorld(ctx, w, state);
+  if (state.phase === "flare") drawFlare(ctx, state);
+  drawShip(ctx, ship.x, ship.y, ship.angle, 1.05);
+  if (state.phase === "plan") {
+    drawSavingStamp(ctx);
+    // ship name tag
+    ctx.fillStyle = "#17263b";
+    ctx.beginPath();
+    ctx.roundRect(724, 452, 196, 32, 16);
+    ctx.fill();
+    text(ctx, `"KESTREL" +4.2 km/s`, 822, 474, 16, "#ffffff", 800, "center");
+  }
+  if (state.phase === "vesper") {
+    drawDeliveredStamp(ctx, 852, 258, "DELIVERED");
+    text(ctx, "+20 FUEL SCOOPED", 852, 150, 26, TEAL, 900, "center");
+    text(ctx, "PARCEL #8 STAMPED · +680 cr", 852, 614, 23, RED, 900, "center");
+  }
+  if (state.phase === "ledger" || state.phase === "won") {
+    drawLedger(ctx, state);
+    drawDeliveredStamp(ctx, 852, 472, "DELIVERED");
+  }
+  drawRoutePlanner(ctx, state);
+  drawManifest(ctx, state);
+  drawBottomBar(ctx, state, logFor(), endgameFor());
+}
+
+function flyTo(x, y, angle, done) {
+  flight = { x0: ship.x, y0: ship.y, x1: x, y1: y, a0: ship.angle, a1: angle, t: 0, done };
+}
+
+function tick() {
+  if (flight) {
+    flight.t += 0.016;
+    const k = Math.min(1, flight.t);
+    const ease = 1 - Math.pow(1 - k, 3);
+    ship.x = flight.x0 + (flight.x1 - flight.x0) * ease;
+    ship.y = flight.y0 + (flight.y1 - flight.y0) * ease - Math.sin(ease * Math.PI) * 60;
+    ship.angle = flight.a0 + (flight.a1 - flight.a0) * ease;
+    if (k >= 1) { const d = flight.done; flight = null; if (d) d(); }
+  }
+  drawScene();
+  requestAnimationFrame(tick);
+}
+
+function launch() {
+  if (state.phase === "plan") {
+    const route = ROUTES[state.route];
+    state.fuel += route.fuel;
+    state.days -= route.days;
+    if (state.route === 2) state.fuel += 20; // drift scoop
+    state.phase = "flare";
+    state.days = 13; // flare catches the ship mid-leg, sol 219
+    ship = { x: 738, y: 402, angle: -0.7 };
+    flyTo(700, 372, -0.35, null);
+  } else if (state.phase === "vesper") {
+    state.fuel += FINAL_LEG.fuel;
+    state.days -= FINAL_LEG.days;
+    state.credits += FINAL_LEG.payCredits;
+    state.delivered = 9;
+    state.phase = "won";
+    flyTo(790, 452, 0.5, null);
+  }
+}
+
+function answerFlare(ride) {
+  if (state.phase !== "flare") return;
+  const d = ride ? FLARE.ride : FLARE.reef;
+  state.hull += d.hull;
+  state.credits += d.credits;
+  state.fuel = 45;
+  state.days = 9;
+  state.delivered = 8;
+  state.fuel += VESPER_PAY.scoopFuel;
+  state.credits += VESPER_PAY.credits;
+  state.phase = "vesper";
+  flyTo(766, 330, -0.2, null);
+}
+
+function reset() {
+  state = freshState();
+  ship = { x: 738, y: 402, angle: -0.7 };
+  flight = null;
+  inspectNote = null;
+}
+
+window.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (k === "r") reset();
+  if (state.phase === "plan" && ["1", "2", "3"].includes(k)) state.route = Number(k) - 1;
+  if (state.phase === "flare" && k === "1") answerFlare(true);
+  if (state.phase === "flare" && k === "2") answerFlare(false);
+  if (k === " ") { e.preventDefault(); launch(); }
+});
+
+canvas.addEventListener("click", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (1280 / rect.width);
+  const y = (e.clientY - rect.top) * (800 / rect.height);
+  for (const w of WORLDS) {
+    if (Math.hypot(x - w.x, y - w.y) <= w.r + 14) {
+      inspectNote = `${w.name} — ${w.note}`;
+      return;
+    }
+  }
+  if (state.phase === "plan" && x > 30 && x < 228) {
+    ROUTES.forEach((route, i) => {
+      const ry = 172 + i * 118;
+      if (y > ry && y < ry + 104) state.route = i;
+    });
+  }
+  if (state.phase === "flare" && x > 790 && x < 1038) {
+    if (y > 470 && y < 540) answerFlare(true);
+    if (y > 552 && y < 622) answerFlare(false);
+  }
+});
+
+// boot: a ?frame=N preset for screenshots, else a fresh route
+const frame = new URLSearchParams(location.search).get("frame");
+if (frame && FRAMES[frame]) {
+  state = { ...FRAMES[frame] };
+  if (state.phase === "flare") ship = { x: 700, y: 372, angle: -0.35 };
+  if (state.phase === "vesper") ship = { x: 766, y: 330, angle: -0.2 };
+  if (state.phase === "ledger") ship = { x: 790, y: 452, angle: 0.5 };
+} else {
+  reset();
+}
+tick();
